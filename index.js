@@ -19,6 +19,7 @@ const salidaProductos = require('./routes/salidaRoute');
 const lugaresEntrega = require('./routes/lugaresEntregaRoute');
 const rutasComprasSugeridas = require('./routes/compraSugeridasRoute');
 const devolucion = require('./routes/devolucionRoute.js');
+const carrito = require('./routes/carritoRoute');
 // En index.js
 const morgan = require('morgan');
 const entregas=require('./routes/entregasRoute.js');
@@ -33,6 +34,9 @@ app.use(express.json());
 
 //Usuario
 app.use('/api/auth', require('./routes/usuarioRoute'));
+
+//Carrito
+app.use('/api/carrito', carrito);
 
 //producto
 app.use('/api/createProduct', productos);
