@@ -1,20 +1,13 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const carritoController = require('../controllers/carritoController');
+const ctrl = require("../controllers/carritoController");
+const auth = require("../middleware/auth");
 
-// Crear carrito
-router.post('/', carritoController.createCarrito);
-
-// Obtener carrito
-router.get('/:id', carritoController.getCarrito);
-
-// Agregar producto al carrito
-router.post('/addProducto', carritoController.addProducto);
-
-// Eliminar producto del carrito
-router.delete('/:carritoId/removeProducto/:productoId', carritoController.removeProducto);
-
-// Actualizar cantidad de producto en el carrito
-router.put('/updateCantidad', carritoController.updateCantidad);
+// Todas las rutas de carrito requieren estar logueado
+router.post("/", auth, ctrl.createCarrito); // crea/asegura el carrito del usuario
+router.get("/", auth, ctrl.getCarrito); // obtener carrito del usuario
+router.post("/addProducto", auth, ctrl.addProducto); // agregar
+router.put("/updateCantidad", auth, ctrl.updateCantidad); // actualizar cantidad
+router.delete("/:productoId/removeProducto", auth, ctrl.removeProducto); // eliminar
 
 module.exports = router;
