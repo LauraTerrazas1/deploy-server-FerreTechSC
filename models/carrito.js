@@ -8,7 +8,16 @@ const itemSchema = new mongoose.Schema(
       ref: "Producto",
       required: true,
     },
-    cantidad: { type: Number, required: true, default: 1, min: 1 },
+    cantidad: {
+      type: Number,
+      required: true,
+      default: 1,
+      min: 1,
+      validate: {
+        validator: Number.isInteger,
+        message: "La cantidad debe ser un número entero",
+      },
+    },
   },
   { _id: false }
 );
@@ -25,5 +34,14 @@ const carritoSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Un carrito "activo" por usuario
+carritoSchema.index(
+  { usuario: 1, estado: 1 },
+  { unique: true, partialFilterExpression: { estado: "activo" } }
+);
+
+// Ayuda en consultas por usuario
+carritoSchema.index({ usuario: 1 });
 
 module.exports = mongoose.model("Carrito", carritoSchema);

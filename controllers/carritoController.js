@@ -1,6 +1,11 @@
 // controllers/carritoController.js
+const mongoose = require("mongoose");
 const Carrito = require("../models/carrito");
 const Producto = require("../models/producto");
+
+const {
+  Types: { ObjectId },
+} = mongoose;
 
 // helper: asegura un carrito activo para el usuario
 async function ensureCarrito(userId) {
@@ -15,10 +20,10 @@ async function ensureCarrito(userId) {
 exports.createCarrito = async (req, res) => {
   try {
     const carrito = await ensureCarrito(req.userId);
-    res.status(201).json(carrito);
+    return res.status(200).json(carrito); // 200 si ya existía/asegurado
   } catch (e) {
     console.error(e);
-    res.status(500).send("Hubo un error al crear/obtener el carrito");
+    return res.status(500).send("Hubo un error al crear/obtener el carrito");
   }
 };
 
@@ -28,12 +33,19 @@ exports.getCarrito = async (req, res) => {
     const carrito = await Carrito.findOne({
       usuario: req.userId,
       estado: "activo",
-    }).populate("productos.producto");
-    if (!carrito) return res.status(404).json({ msg: "Carrito no encontrado" });
-    res.json(carrito);
+    }).populate({
+      path: "productos.producto",
+      select: "nombre precio stock imagen",
+    });
+
+    if (!carrito) {
+      return res.status(404).json({ msg: "Carrito no encontrado" });
+    }
+
+    return res.json(carrito);
   } catch (e) {
     console.error(e);
-    res.status(500).send("Hubo un error al obtener el carrito");
+    return res.status(500).send("Hubo un error al obtener el carrito");
   }
 };
 
@@ -41,8 +53,11 @@ exports.getCarrito = async (req, res) => {
 exports.addProducto = async (req, res) => {
   try {
     const { productoId, cantidad = 1 } = req.body;
+
     if (!productoId)
       return res.status(400).json({ msg: "productoId es requerido" });
+    if (!ObjectId.isValid(productoId))
+      return res.status(400).json({ msg: "productoId inválido" });
     if (cantidad <= 0)
       return res.status(400).json({ msg: "cantidad debe ser >= 1" });
 
@@ -51,31 +66,39 @@ exports.addProducto = async (req, res) => {
 
     const carrito = await ensureCarrito(req.userId);
 
-    const item = carrito.productos.find(
-      (i) => i.producto.toString() === productoId
-    );
-    if (item) item.cantidad += Number(cantidad);
-    else
+    const item = carrito.productos.find((i) => i.producto.equals(productoId));
+    if (item) {
+      item.cantidad += Number(cantidad);
+    } else {
       carrito.productos.push({
         producto: productoId,
         cantidad: Number(cantidad),
       });
+    }
 
     await carrito.save();
-    await carrito.populate("productos.producto");
-    res.json(carrito);
+    await carrito.populate({
+      path: "productos.producto",
+      select: "nombre precio stock imagen",
+    });
+
+    return res.json(carrito);
   } catch (e) {
     console.error(e);
-    res.status(500).send("Hubo un error al agregar el producto");
+    return res.status(500).send("Hubo un error al agregar el producto");
   }
 };
 
 // Actualizar cantidad de un producto
 exports.updateCantidad = async (req, res) => {
   try {
-    const { productoId, cantidad } = req.body;
+    const { productoId } = req.params;
+    const { cantidad } = req.body;
+
     if (!productoId)
       return res.status(400).json({ msg: "productoId es requerido" });
+    if (!ObjectId.isValid(productoId))
+      return res.status(400).json({ msg: "productoId inválido" });
     if (cantidad == null || cantidad < 1)
       return res.status(400).json({ msg: "cantidad debe ser >= 1" });
 
@@ -85,19 +108,22 @@ exports.updateCantidad = async (req, res) => {
     });
     if (!carrito) return res.status(404).json({ msg: "Carrito no encontrado" });
 
-    const item = carrito.productos.find(
-      (i) => i.producto.toString() === productoId
-    );
+    const item = carrito.productos.find((i) => i.producto.equals(productoId));
     if (!item)
       return res.status(404).json({ msg: "Producto no está en el carrito" });
 
     item.cantidad = Number(cantidad);
+
     await carrito.save();
-    await carrito.populate("productos.producto");
-    res.json(carrito);
+    await carrito.populate({
+      path: "productos.producto",
+      select: "nombre precio stock imagen",
+    });
+
+    return res.json(carrito);
   } catch (e) {
     console.error(e);
-    res.status(500).send("Hubo un error al actualizar la cantidad");
+    return res.status(500).send("Hubo un error al actualizar la cantidad");
   }
 };
 
@@ -105,8 +131,11 @@ exports.updateCantidad = async (req, res) => {
 exports.removeProducto = async (req, res) => {
   try {
     const { productoId } = req.params;
+
     if (!productoId)
       return res.status(400).json({ msg: "productoId es requerido" });
+    if (!ObjectId.isValid(productoId))
+      return res.status(400).json({ msg: "productoId inválido" });
 
     const carrito = await Carrito.findOne({
       usuario: req.userId,
@@ -114,14 +143,24 @@ exports.removeProducto = async (req, res) => {
     });
     if (!carrito) return res.status(404).json({ msg: "Carrito no encontrado" });
 
+    const originalLen = carrito.productos.length;
     carrito.productos = carrito.productos.filter(
-      (i) => i.producto.toString() !== productoId
+      (i) => !i.producto.equals(productoId)
     );
+
+    if (carrito.productos.length === originalLen) {
+      return res.status(404).json({ msg: "Producto no estaba en el carrito" });
+    }
+
     await carrito.save();
-    await carrito.populate("productos.producto");
-    res.json(carrito);
+    await carrito.populate({
+      path: "productos.producto",
+      select: "nombre precio stock imagen",
+    });
+
+    return res.json(carrito);
   } catch (e) {
     console.error(e);
-    res.status(500).send("Hubo un error al eliminar el producto");
+    return res.status(500).send("Hubo un error al eliminar el producto");
   }
 };
